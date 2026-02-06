@@ -1,0 +1,21 @@
+{
+  "settings": {
+    "policy_enabled": true,
+    "expires_days": 30
+  },
+  "users": {
+    "ADMIN": {
+      "username": "ADMIN",
+      "full_name": "Administrator",
+      "role": "ADMIN",
+      "password_hash": "pbkdf2:sha256:260000$ZPYIw3MlGVeQkLaL$abd202376c3028162095f24d78bcc324a5f97d1142fda4dc030aeffcf7e7d568",
+      "password_history": [
+        "pbkdf2:sha256:260000$pNj0nj0JxV3940nJ$053c8bc8797e2bcc7f916524ab394f389d6368bc9fa0b479d44b918d321571e0"
+      ],
+      "blocked": false,
+      "must_change": true,
+      "password_changed_at": null,
+      "password_expires_days": 30
+    }
+  }
+}

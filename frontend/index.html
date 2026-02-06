@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="pl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>System Uwierzytelniania</title>
+    <style>
+      :root {
+        --bg: #f1f4f9;
+        --card: #ffffff;
+        --text: #1b1f24;
+        --accent: #0b5ed7;
+        --danger: #b02a37;
+        --muted: #6c757d;
+        --border: #e2e6ea;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        font-family: "Georgia", "Times New Roman", serif;
+        background: radial-gradient(circle at top, #ffffff 0%, #f1f4f9 60%);
+        color: var(--text);
+      }
+      .wrap {
+        max-width: 980px;
+        margin: 40px auto;
+        padding: 0 20px;
+      }
+      .card {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 20px;
+        box-shadow: 0 8px 30px rgba(0,0,0,0.06);
+        margin-bottom: 20px;
+      }
+      h1, h2 { margin-top: 0; }
+      label { display: block; margin: 10px 0 6px; }
+      input, select {
+        width: 100%;
+        padding: 10px;
+        border-radius: 8px;
+        border: 1px solid var(--border);
+      }
+      button {
+        padding: 10px 14px;
+        border-radius: 8px;
+        border: none;
+        background: var(--accent);
+        color: white;
+        cursor: pointer;
+        margin-right: 8px;
+      }
+      button.secondary { background: var(--muted); }
+      button.danger { background: var(--danger); }
+      .row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+      .small { color: var(--muted); font-size: 14px; }
+      .users { display: grid; gap: 10px; }
+      .user {
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 12px;
+      }
+      .badge { display: inline-block; padding: 2px 8px; border-radius: 6px; background: #eef2f7; font-size: 12px; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <h1>System Uwierzytelniania</h1>
+      <div id="root"></div>
+    </div>
+
+    <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
+    <script src="https://unpkg.com/babel-standalone@6/babel.min.js"></script>
+
+    <script type="text/babel">
+      const { useState, useEffect } = React;
+
+      function App() {
+        const [me, setMe] = useState(null);
+        const [message, setMessage] = useState("");
+        const [login, setLogin] = useState({ username: "", password: "" });
+
+        const loadMe = async () => {
+          const res = await fetch("/api/me");
+          if (res.ok) {
+            const data = await res.json();
+            setMe(data);
+          }
+        };
+
+        useEffect(() => { loadMe(); }, []);
+
+        const doLogin = async () => {
+          setMessage("");
+          const res = await fetch("/api/login", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(login)
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            setMessage(data.message || "B³¹d logowania");
+            return;
+          }
+          await loadMe();
+        };
+
+        const doLogout = async () => {
+          await fetch("/api/logout", { method: "POST" });
+          setMe(null);
+        };
+
+        if (!me || !me.ok) {
+          return (
+            <div className="card">
+              <h2>Logowanie</h2>
+              <label>Login</label>
+              <input value={login.username} onChange={e => setLogin({...login, username: e.target.value})} />
+              <label>Has³o</label>
+              <input type="password" value={login.password} onChange={e => setLogin({...login, password: e.target.value})} />
+              <div style={{ marginTop: 12 }}>
+                <button onClick={doLogin}>Zaloguj</button>
+              </div>
+              {message && <p className="small">{message}</p>}
+            </div>
+          );
+        }
+
+        return (
+          <div>
+            <div className="card">
+              <h2>Witaj, {me.full_name}</h2>
+              {me.require_password_change && (
+                <p className="small">Twoje has³o wymaga zmiany.</p>
+              )}
+              <button className="secondary" onClick={doLogout}>Wyloguj</button>
+            </div>
+            {me.role === "ADMIN" ? <AdminPanel /> : <UserPanel />}
+          </div>
+        );
+      }
+
+      function UserPanel() {
+        return (
+          <div className="card">
+            <h2>U¿ytkownik</h2>
+            <PasswordChange />
+          </div>
+        );
+      }
+
+      function PasswordChange() {
+        const [form, setForm] = useState({ old_password: "", new_password: "" });
+        const [msg, setMsg] = useState("");
+
+        const submit = async () => {
+          setMsg("");
+          const res = await fetch("/api/change_password", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(form)
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            setMsg(data.message || "B³¹d");
+            return;
+          }
+          setMsg("Has³o zmienione");
+        };
+
+        return (
+          <div>
+            <label>Stare has³o</label>
+            <input type="password" value={form.old_password} onChange={e => setForm({...form, old_password: e.target.value})} />
+            <label>Nowe has³o</label>
+            <input type="password" value={form.new_password} onChange={e => setForm({...form, new_password: e.target.value})} />
+            <div style={{ marginTop: 12 }}>
+              <button onClick={submit}>Zmieñ has³o</button>
+            </div>
+            {msg && <p className="small">{msg}</p>}
+          </div>
+        );
+      }
+
+      function AdminPanel() {
+        const [users, setUsers] = useState([]);
+        const [form, setForm] = useState({ username: "", full_name: "", temp_password: "" });
+        const [policy, setPolicy] = useState({ policy_enabled: true, expires_days: 30 });
+        const [msg, setMsg] = useState("");
+
+        const loadUsers = async () => {
+          const res = await fetch("/api/admin/users");
+          const data = await res.json();
+          if (res.ok) setUsers(data.users || []);
+        };
+
+        useEffect(() => { loadUsers(); }, []);
+
+        const addUser = async () => {
+          setMsg("");
+          const res = await fetch("/api/admin/users", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(form)
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            setMsg(data.message || "B³¹d");
+            return;
+          }
+          setForm({ username: "", full_name: "", temp_password: "" });
+          loadUsers();
+        };
+
+        const setBlocked = async (username, blocked) => {
+          await fetch(`/api/admin/users/${username}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ blocked })
+          });
+          loadUsers();
+        };
+
+        const delUser = async (username) => {
+          await fetch(`/api/admin/users/${username}`, { method: "DELETE" });
+          loadUsers();
+        };
+
+        const resetPassword = async (username) => {
+          const temp = prompt("Nowe has³o tymczasowe:");
+          if (!temp) return;
+          const res = await fetch(`/api/admin/users/${username}/reset_password`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ temp_password: temp })
+          });
+          const data = await res.json();
+          if (!res.ok) setMsg(data.message || "B³¹d");
+        };
+
+        const savePolicy = async () => {
+          const res = await fetch("/api/admin/policy", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(policy)
+          });
+          const data = await res.json();
+          if (!res.ok) setMsg(data.message || "B³¹d");
+        };
+
+        return (
+          <div className="card">
+            <h2>Administrator</h2>
+
+            <div className="row">
+              <div>
+                <h3>Dodaj u¿ytkownika</h3>
+                <label>Login</label>
+                <input value={form.username} onChange={e => setForm({...form, username: e.target.value})} />
+                <label>Pe³na nazwa</label>
+                <input value={form.full_name} onChange={e => setForm({...form, full_name: e.target.value})} />
+                <label>Has³o tymczasowe</label>
+                <input type="password" value={form.temp_password} onChange={e => setForm({...form, temp_password: e.target.value})} />
+                <div style={{ marginTop: 12 }}>
+                  <button onClick={addUser}>Dodaj</button>
+                </div>
+                {msg && <p className="small">{msg}</p>}
+              </div>
+
+              <div>
+                <h3>Polityka hase³</h3>
+                <label>
+                  <input type="checkbox" checked={policy.policy_enabled} onChange={e => setPolicy({...policy, policy_enabled: e.target.checked})} />
+                  Wymuszaj ograniczenia
+                </label>
+                <label>Wa¿noœæ (dni)</label>
+                <input type="number" value={policy.expires_days} onChange={e => setPolicy({...policy, expires_days: e.target.value})} />
+                <div style={{ marginTop: 12 }}>
+                  <button onClick={savePolicy}>Zapisz</button>
+                </div>
+              </div>
+            </div>
+
+            <h3>U¿ytkownicy</h3>
+            <div className="users">
+              {users.map(u => (
+                <div key={u.username} className="user">
+                  <div><strong>{u.username}</strong> <span className="badge">{u.role}</span></div>
+                  <div className="small">{u.full_name}</div>
+                  <div className="small">{u.blocked ? "Zablokowany" : "Aktywny"}</div>
+                  <div style={{ marginTop: 8 }}>
+                    {u.username !== "ADMIN" && (
+                      <>
+                        <button className="secondary" onClick={() => setBlocked(u.username, !u.blocked)}>
+                          {u.blocked ? "Odblokuj" : "Zablokuj"}
+                        </button>
+                        <button className="secondary" onClick={() => resetPassword(u.username)}>Reset has³a</button>
+                        <button className="danger" onClick={() => delUser(u.username)}>Usuñ</button>
+                      </>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <h3>Zmiana has³a admina</h3>
+            <PasswordChange />
+          </div>
+        );
+      }
+
+      ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+    </script>
+  </body>
+</html>
